@@ -1,3 +1,4 @@
+import { PersonalizationSettings } from "./personalization-settings";
 import { Accordion as SettingsAccordion, HEADER_ICONS, SETTINGS_SECTION_TITLES, type HeaderIcon } from "./settings-accordion";
 import { ColorVisionSetting, ColorVisionDialog, useColorVisionDialog } from "./color-vision-setting";
 import { useSettingsPalette, useSettingsColors, useSettingsStyles } from "../../hooks/use-settings-theme";
@@ -134,19 +135,25 @@ function Action({ label, description, onPress, danger = false, back = false, tar
   const COLORS = useSettingsColors(BASE_COLORS);
   const increasedContrast = useIncreasedContrast();
   const [pressed, setPressed] = useState(false);
+  const deleteFill = vision.preset === "default"
+    ? vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : pressed ? "#8F1C28" : "#B42332"
+    : vision.dark ? vision.tokens.primary : vision.palette.primary;
+  const deleteText = vision.preset === "default" && vision.dark ? vision.tokens.dangerText : vision.palette.onPrimary;
+  const deleteBorder = vision.dark ? vision.tokens.outline : increasedContrast ? "#000000"
+    : vision.monochrome ? vision.palette.outline : deleteFill;
   return <TouchableOpacity ref={targetRef} onLayout={onLayout} accessible accessibilityRole="button"
     accessibilityLabel={description ? `${label}. ${description}` : label}
     onPress={onPress} activeOpacity={danger ? 1 : 0.85}
     onPressIn={danger ? () => setPressed(true) : undefined}
     onPressOut={danger ? () => setPressed(false) : undefined}
     style={[s.action, back && s.back, back && increasedContrast && s.strongBoundary,
-      danger && { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, flexWrap: "wrap", borderRadius: 12, borderWidth: 2, borderColor: vision.color(increasedContrast ? COLORS.contrastOutline : (pressed ? "#8F1C28" : "#B42332"), "borderColor"),
-        backgroundColor: vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : vision.color(pressed ? "#8F1C28" : "#B42332", "backgroundColor") }]}>
+      danger && { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, flexWrap: "wrap", borderRadius: 12, borderWidth: 2, borderColor: deleteBorder,
+        backgroundColor: deleteFill, opacity: pressed && vision.preset !== "default" ? 0.85 : 1 }]}>
     {back && <MaterialCommunityIcons name="chevron-left" size={28} color={vision.color(COLORS.ink, "iconColor")} accessible={false} allowFontScaling={false} />}
-    {danger && <MaterialCommunityIcons name="trash-can-outline" size={24} color={vision.dark ? vision.tokens.dangerText : vision.color("#FFFFFF", "iconColor")} accessible={false}
+    {danger && <MaterialCommunityIcons name="trash-can-outline" size={24} color={deleteText} accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />}
     <View style={s.actionCopy} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <BoldText color={danger ? (vision.dark ? vision.tokens.dangerText : "#FFFFFF") : COLORS.ink}>{label}</BoldText>
+      <BoldText color={danger ? deleteText : COLORS.ink}>{label}</BoldText>
       {description && !danger && <BoldText size={17} weight="600" color={COLORS.secondary}>{description}</BoldText>}
     </View>
     {!danger && !back && <MaterialCommunityIcons name="chevron-right" size={28} color={vision.color(COLORS.ink, "iconColor")}
@@ -303,7 +310,7 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
         <BoldText textRef={heading} size={28} weight="800" accessibilityRole="header"
           onLayout={focusInitialHeading}>Settings</BoldText>
       </View>
-        <Section title="Navigation mode"><Choices>
+      <Section title="Navigation mode"><Choices>
           <Choice mode label="Standard" accessibilityLabel="Standard navigation mode" selected={settings.navigationMode === "standard"}
             disabled={disabled} onPress={() => onNavigationModeChange("standard")} />
           <Choice mode label="Accessibility" accessibilityLabel="Accessible navigation mode" selected={settings.navigationMode === "accessibility"}
@@ -324,6 +331,8 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
           <View style={s.choiceInset}><ThemeChoices /></View>
           <Divider important />
           <ColorVisionSetting accessibleAppearance onPress={colorVision.show} triggerRef={colorVision.triggerRef} />
+          <Divider important />
+          <PersonalizationSettings />
       </Accordion>
       <Accordion title={SETTINGS_SECTION_TITLES.text} icon={HEADER_ICONS.text}>
           <BoldText style={s.label}>Text size</BoldText>
@@ -394,12 +403,28 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
           <ToggleRow label="Avoid routes through buildings" description="Don?t use buildings as a way to reach another destination." icon="office-building" value={settings.avoidIndoorRoutes} disabled={disabled} onChange={(value) => saveRoute("avoidIndoorRoutes", value)} /><Divider />
           <ToggleRow label="Accessible road crossings only" description="Avoid crosswalks that don't have audible signals for visually impaired people." icon="walk" value={settings.avoidInaccessibleCrosswalks} disabled={disabled} onChange={(value) => saveRoute("avoidInaccessibleCrosswalks", value)} />
           <Divider important /><BoldText style={s.label}>Spoken guidance</BoldText>
-          <BoldText size={17} weight="600" color={COLORS.secondary} style={s.note}>For accessibility navigation.</BoldText>
+          {([
+            { label: "First turn warning", value: settings.guidanceDistance, values: [15, 25, 50], format: (n: number) => `${n} m`, set: settings.setGuidanceDistance },
+          ]).map(({ label, value, values, format, set }) => <View key={label}>
+            <Divider /><BoldText style={s.label}>{label}</BoldText>
+            <View style={s.intervalGrid}>{values.map((option) => <View key={option} style={{ width: columns === 3 ? "31%" : columns === 2 ? "48%" : "100%" }}>
+              <Choice label={format(option)} accessibilityLabel={`${label}: ${format(option)}`} selected={value === option} disabled={disabled} onPress={() => set(option)} />
+            </View>)}</View>
+          </View>)}
+          {([
+            { label: "Speech speed", value: settings.guidanceRate, min: 0.5, max: 2, set: settings.setGuidanceRate },
+            { label: "Speech volume", value: settings.guidanceVolume, min: 0, max: 1, set: settings.setGuidanceVolume },
+          ]).map(({ label, value, min, max, set }) => <View key={label} style={s.sliderGroup}>
+            <Divider /><BoldText style={s.label}>{label}: {Math.round(value * 100)}%</BoldText>
+            <Slider style={s.sliderInput} minimumValue={min} maximumValue={max} step={0.05} value={value} disabled={disabled}
+              onValueChange={set} accessibilityLabel={label} accessibilityValue={{ min: min * 100, max: max * 100, now: Math.round(value * 100), text: `${Math.round(value * 100)} percent` }}
+              minimumTrackTintColor={COLORS.accent} maximumTrackTintColor={COLORS.outline} thumbTintColor={COLORS.accent} />
+          </View>)}
           <ToggleRow label="Repeat spoken instructions" value={settings.repeatGuidanceEnabled} disabled={disabled} onChange={settings.setRepeatGuidanceEnabled} /><Divider />
           <BoldText style={s.label}>Repetition interval</BoldText>
           <BoldText size={17} weight="600" color={COLORS.secondary} style={s.note}>Repeat the current instruction every:</BoldText>
           <View style={s.intervalGrid}>
-            {[5, 9, 15, 30, 60].map((seconds) => <View key={seconds} style={{ width: columns === 3 ? "31%" : columns === 2 ? "48%" : "100%" }}>
+            {[5, 10, 15, 30, 60].map((seconds) => <View key={seconds} style={{ width: columns === 3 ? "31%" : columns === 2 ? "48%" : "100%" }}>
               <Choice label={`${seconds} s`} accessibilityLabel={`Repeat every ${seconds} seconds`}
                 selected={settings.repeatGuidanceSeconds === seconds} disabled={disabled || !settings.repeatGuidanceEnabled}
                 onPress={() => settings.setRepeatGuidanceSeconds(seconds)} />
@@ -431,6 +456,7 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
         <MaterialCommunityIcons name="chevron-right" size={28} color={vision.color(COLORS.accent, "iconColor")} accessible={false}
           accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />
       </TouchableOpacity>
+      <BoldText size={17} weight="600" color={COLORS.secondary}>Accessibility is based on campus map data, not live conditions. Check your surroundings as you travel.</BoldText>
     </ScrollView>
     <ColorVisionDialog accessibleAppearance visible={colorVision.visible} onClose={colorVision.close} triggerRef={colorVision.triggerRef} />
   </SafeAreaView>;
@@ -439,6 +465,9 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
 const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BASE_COLORS.background },
   content: { paddingTop: 12, paddingBottom: 28, gap: 16 },
+  tabs: { flexDirection: "row", gap: 12 },
+  tab: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: BASE_COLORS.outline, borderRadius: 8 },
+  tabSelected: { borderColor: BASE_COLORS.accent, borderWidth: 3 },
   header: { gap: 12 }, section: { gap: 12 }, accordions: { gap: 12 },
   homeAction: { width: "100%", minHeight: 72, padding: 16, flexDirection: "row", alignItems: "center", gap: 12,
     backgroundColor: BASE_COLORS.panel, borderWidth: 1, borderColor: "#94877F", borderRadius: 12 },

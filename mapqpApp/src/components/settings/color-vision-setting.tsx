@@ -143,7 +143,7 @@ export function ColorVisionDialog({ visible, onClose, triggerRef, accessibleAppe
             {options.map(option => {
               const selected = option.value === current;
               return <TouchableOpacity activeOpacity={1} key={option.value} accessible accessibilityRole="radio"
-                accessibilityLabel={`${option.label}. ${option.description}`} accessibilityState={{ checked: selected, disabled }}
+                accessibilityLabel={option.description ? `${option.label}. ${option.description}` : option.label} accessibilityState={{ checked: selected, disabled }}
                 disabled={disabled} onFocus={() => setFocusedOption(option.value)} onBlur={() => setFocusedOption(null)}
                 onPress={() => {
                   if (disabled) return;
@@ -166,10 +166,10 @@ export function ColorVisionDialog({ visible, onClose, triggerRef, accessibleAppe
                       accessibleAppearance && { lineHeight: Math.ceil(20 * fontSize * 1.4) }, enlarged && s.enlargedName]}>{option.label}</Text>
                     {accessibleAppearance && !enlarged && selected && <MaterialCommunityIcons name="check" size={20} color="#FFFFFF" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />}
                   </View>
-                  <Text accessible={false} allowFontScaling style={[font(accessibleAppearance || vision.dark || isTheme ? 16 : 14, selected),
+                  {!!option.description && <Text accessible={false} allowFontScaling style={[font(accessibleAppearance || vision.dark || isTheme ? 16 : 14, selected),
                     { lineHeight: Math.ceil((accessibleAppearance ? (vision.dark ? 24 : 22) : vision.dark || isTheme ? 24 : 20) * fontSize),
                       fontWeight: preferences.boldTextEnabled ? "900" : "400",
-                      color: selected ? "#FFFFFF" : vision.dark ? vision.tokens.secondary : accessibleAppearance ? "#3D3733" : "#000000" }]}>{option.description}</Text>
+                      color: selected ? "#FFFFFF" : vision.dark ? vision.tokens.secondary : accessibleAppearance ? "#3D3733" : "#000000" }]}>{option.description}</Text>}
                 </View>
               </TouchableOpacity>;
             })}

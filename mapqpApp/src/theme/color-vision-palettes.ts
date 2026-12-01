@@ -1,9 +1,9 @@
 export const COLOR_VISION_OPTIONS = [
-  { value: "default", label: "Default", description: "Original MapQP colors" },
-  { value: "protanopia", label: "Protanopia", description: "Red-green color blindness (reduced red sensitivity)" },
-  { value: "deuteranopia", label: "Deuteranopia", description: "Red-green color blindness (reduced green sensitivity)" },
-  { value: "tritanopia", label: "Tritanopia", description: "Blue-yellow color blindness" },
-  { value: "achromatopsia", label: "Monochromacy", description: "High-contrast grayscale controls for people with limited or no color perception." },
+  { value: "default", label: "Default", description: "" },
+  { value: "protanopia", label: "Red-green (Protanopia)", description: "Reduced red sensitivity" },
+  { value: "deuteranopia", label: "Red-green (Deuteranopia)", description: "Reduced green sensitivity" },
+  { value: "tritanopia", label: "Blue-yellow (Tritanopia)", description: "" },
+  { value: "achromatopsia", label: "Monochrome (Monochromacy)", description: "High-contrast grayscale controls for people with limited or no color perception." },
 ] as const;
 export type ColorVisionPreset = typeof COLOR_VISION_OPTIONS[number]["value"];
 export function isColorVisionPreset(value: unknown): value is ColorVisionPreset {

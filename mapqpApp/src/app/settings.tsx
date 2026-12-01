@@ -3,6 +3,7 @@ import { ColorVisionSetting, ColorVisionDialog, useColorVisionDialog } from "../
 import { useSettingsPalette, useSettingsColors, useSettingsStyles } from "../hooks/use-settings-theme";
 import { ThemeSetting, SettingsThemeDialog, SettingsStatusBar } from "../components/settings/theme-setting";
 import { PreferenceIcon } from "../components/settings/preference-icon";
+import { PersonalizationSettings } from "../components/settings/personalization-settings";
 import { AccessibleSettings } from "../components/settings/accessible-settings";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Slider from "@react-native-community/slider";
@@ -72,6 +73,9 @@ export default function SettingsPage() {
     setColorVisionPreset,
     setThemePreference,
     setBatterySaverEnabled,
+    setGuidanceVoice, setKeepScreenAwake, setArrivalSpeech, setArrivalVibration,
+    setTurnVibration, setRerouteVibration, setManageSpeechAudio,
+    setRepeatGuidanceEnabled, setRepeatGuidanceSeconds, setGuidanceDistance, setGuidanceRate, setGuidanceVolume,
     navigationMode,
     setNavigationMode,
     setHasSelectedMode,
@@ -186,6 +190,18 @@ export default function SettingsPage() {
                 setColorVisionPreset("default");
                 setThemePreference("light");
                 setBatterySaverEnabled(false);
+                setGuidanceVoice("");
+                setKeepScreenAwake(true);
+                setArrivalSpeech(true);
+                setArrivalVibration(true);
+                setTurnVibration(true);
+                setRerouteVibration(false);
+                setManageSpeechAudio(false);
+                setRepeatGuidanceEnabled(true);
+                setRepeatGuidanceSeconds(10);
+                setGuidanceDistance(25);
+                setGuidanceRate(1);
+                setGuidanceVolume(1);
                 resetAccessibilitySettings();
 
                 Alert.alert(
@@ -266,7 +282,6 @@ function useSignalStyles() {
     preferenceBlock: { ...signalStyles.preferenceBlock, borderBottomColor: "#272423", borderBottomWidth: 2 },
     // These are grouping separators, not interactive control outlines.
     switchRow: { ...signalStyles.switchRow, borderBottomColor: "#B9B1AA" },
-    routeInfo: { ...signalStyles.routeInfo, borderLeftColor: "#70655F" },
     deviceBadge: { ...signalStyles.deviceBadge, backgroundColor: "#DAD6D0", borderWidth: 2, borderColor: "#272423" },
     switchTrack: { ...signalStyles.switchTrack, borderWidth: 2, borderColor: "#272423", padding: 2 },
     switchOff: { ...signalStyles.switchOff, backgroundColor: "#454545" },
@@ -480,10 +495,30 @@ function SignalGuidanceSettings({ titleRef }: { titleRef?: React.Ref<React.Eleme
   const SIGNAL = useSettingsColors(BASE_SIGNAL);
   const signalStyles = useSignalStyles();
   const { repeatGuidanceEnabled, repeatGuidanceSeconds, setRepeatGuidanceEnabled, setRepeatGuidanceSeconds,
+    guidanceDistance, setGuidanceDistance, guidanceRate, setGuidanceRate, guidanceVolume, setGuidanceVolume,
     settingsLoaded, settingsReadSucceeded } = useSettings();
   const stacked = useSignalStacked();
   const disabled = !settingsLoaded || !settingsReadSucceeded;
-  return <SignalSection title="Spoken guidance" description="During accessibility navigation." titleRef={titleRef}>
+  return <SignalSection title="Spoken guidance" titleRef={titleRef}>
+    {([
+      { label: "First turn warning", value: guidanceDistance, values: [15, 25, 50], format: (n: number) => `${n} m`, set: setGuidanceDistance },
+    ]).map(({ label, value, values, format, set }) => <View key={label} style={signalStyles.frequencyGroup}>
+      <SignalText weight="500">{label}</SignalText>
+      <View style={[signalStyles.frequencyOptions, stacked && signalStyles.stackedChoices]}>
+        {values.map((option) => <SignalChoice key={option} label={format(option)} accessibilityLabel={`${label}: ${format(option)}`}
+          hint={`Set ${label.toLowerCase()} to ${format(option)}.`} selected={value === option} disabled={disabled} onPress={() => set(option)} />)}
+      </View>
+    </View>)}
+    {([
+      { label: "Speech speed", value: guidanceRate, min: 0.5, max: 2, set: setGuidanceRate },
+      { label: "Speech volume", value: guidanceVolume, min: 0, max: 1, set: setGuidanceVolume },
+    ]).map(({ label, value, min, max, set }) => <View key={label} style={signalStyles.sliderGroup}>
+      <View style={signalStyles.textSizeHeading}><SignalText weight="500">{label}</SignalText>
+        <SignalText color={SIGNAL.accent}>{Math.round(value * 100)}%</SignalText></View>
+      <Slider style={signalStyles.sliderInput} minimumValue={min} maximumValue={max} step={0.05} value={value} disabled={disabled}
+        onValueChange={set} accessibilityLabel={label} accessibilityValue={{ min: min * 100, max: max * 100, now: Math.round(value * 100), text: `${Math.round(value * 100)} percent` }}
+        minimumTrackTintColor={SIGNAL.accent} maximumTrackTintColor={SIGNAL.outline} thumbTintColor={SIGNAL.accent} />
+    </View>)}
     <SignalSwitchRow label="Repeat instructions">
       <SignalSwitch value={repeatGuidanceEnabled} disabled={disabled} onValueChange={setRepeatGuidanceEnabled}
         accessibilityLabel="Repeat spoken instruction"
@@ -495,7 +530,7 @@ function SignalGuidanceSettings({ titleRef }: { titleRef?: React.Ref<React.Eleme
         <SignalText size={15} weight="600" color={SIGNAL.accent}>{repeatGuidanceSeconds} seconds</SignalText>
       </View>
       <View style={[signalStyles.frequencyOptions, stacked && signalStyles.stackedChoices]}>
-        {[5, 9, 15, 30, 60].map((seconds) => <SignalChoice key={seconds} label={String(seconds)}
+        {[5, 10, 15, 30, 60].map((seconds) => <SignalChoice key={seconds} label={String(seconds)}
           accessibilityLabel={`Repeat every ${seconds} seconds`} hint={`Repeats the current instruction every ${seconds} seconds.`}
           selected={repeatGuidanceSeconds === seconds} disabled={disabled || !repeatGuidanceEnabled}
           onPress={() => setRepeatGuidanceSeconds(seconds)} />)}
@@ -504,9 +539,6 @@ function SignalGuidanceSettings({ titleRef }: { titleRef?: React.Ref<React.Eleme
         Enable repetition to change its frequency. Your selected frequency is saved.
       </SignalText>}
     </View>
-    <SignalText size={14} color={SIGNAL.muted}>
-      Turning repetition off keeps new direction announcements on.
-    </SignalText>
   </SignalSection>;
 }
 
@@ -520,19 +552,24 @@ function SignalActionRow({ label, description, onPress, accessibilityLabel = lab
   const [pressed, setPressed] = useState(false);
   const preferences = useAccessibilityPreferences();
   const increasedContrast = preferences.darkerSystemColorsEnabled || preferences.highTextContrastEnabled;
+  const deleteFill = vision.preset === "default"
+    ? vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : pressed ? "#8F1C28" : "#B42332"
+    : vision.dark ? vision.tokens.primary : vision.palette.primary;
+  const deleteText = vision.preset === "default" && vision.dark ? vision.tokens.dangerText : vision.palette.onPrimary;
+  const deleteBorder = vision.dark ? vision.tokens.outline : increasedContrast ? "#000000"
+    : vision.monochrome ? vision.palette.outline : deleteFill;
   return <TouchableOpacity accessible accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityHint={accessibilityHint} onPress={onPress}
     activeOpacity={chevron ? undefined : 1}
     onPressIn={!chevron ? () => setPressed(true) : undefined}
     onPressOut={!chevron ? () => setPressed(false) : undefined}
     style={[signalStyles.preferenceRow, !chevron && signalStyles.deleteAction,
-      !chevron && { backgroundColor: vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : vision.color(pressed ? "#8F1C28" : "#B42332", "backgroundColor"),
-        borderColor: vision.dark ? vision.tokens.outline : vision.monochrome ? vision.palette.outline : increasedContrast ? "#000000" : (pressed ? "#8F1C28" : "#B42332"),
-        borderBottomColor: vision.dark ? vision.tokens.outline : vision.monochrome ? vision.palette.outline : increasedContrast ? "#000000" : (pressed ? "#8F1C28" : "#B42332") }]}>
-    {!chevron && <MaterialCommunityIcons name="trash-can-outline" size={24} color={vision.dark ? vision.tokens.dangerText : vision.color("#FFFFFF", "iconColor")} accessible={false}
+      !chevron && { backgroundColor: deleteFill, borderColor: deleteBorder, borderBottomColor: deleteBorder,
+        opacity: pressed && vision.preset !== "default" ? 0.85 : 1 }]}>
+    {!chevron && <MaterialCommunityIcons name="trash-can-outline" size={24} color={deleteText} accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />}
     <View style={signalStyles.rowLabel} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <SignalText weight={chevron ? "500" : "700"} color={chevron ? SIGNAL.ink : vision.dark ? vision.tokens.dangerText : "#FFFFFF"}>{label}</SignalText>
+      <SignalText weight={chevron ? "500" : "700"} color={chevron ? SIGNAL.ink : deleteText}>{label}</SignalText>
       {description && <SignalText size={14} color={SIGNAL.muted}>{description}</SignalText>}
     </View>
     {chevron && <MaterialCommunityIcons name="chevron-right" size={20} color={vision.color(SIGNAL.accent, "iconColor")} accessible={false}
@@ -610,6 +647,7 @@ function SignalSettings({ from, mapVersion, onBack, onHome, onDelete,
             }))} />
           <ThemeSetting onPress={themeDialog.show} triggerRef={themeDialog.triggerRef} />
           <ColorVisionSetting onPress={colorVision.show} triggerRef={colorVision.triggerRef} />
+          <PersonalizationSettings />
         </SignalAccordion>
         <SignalAccordion title={SETTINGS_SECTION_TITLES.text} icon={HEADER_ICONS.text}>
           <View style={signalStyles.sliderGroup}>
@@ -720,10 +758,6 @@ function SignalSettings({ from, mapVersion, onBack, onHome, onDelete,
             </SignalSwitchRow>)}
           </SignalSection>
           <SignalGuidanceSettings />
-          <View style={signalStyles.routeInfo}>
-            <SignalText size={17} weight="600" color={SIGNAL.heading} accessibilityRole="header">About your route</SignalText>
-            <SignalText size={14} color={SIGNAL.muted}>Accessibility is based on campus map data, not live conditions. Check your surroundings as you travel.</SignalText>
-          </View>
         </SignalAccordion>
         <SignalAccordion title={SETTINGS_SECTION_TITLES.support} icon={HEADER_ICONS.support}>
           <SignalActionRow label="Share Your Feedback"
@@ -759,7 +793,8 @@ function SignalSettings({ from, mapVersion, onBack, onHome, onDelete,
           accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />
       </TouchableOpacity>
       <View style={signalStyles.footer}>
-        <SignalText size={13} color={SIGNAL.status} style={signalStyles.centered}>MapQP · WPI campus navigation</SignalText>
+        <SignalText size={14} color={increased ? SIGNAL.ink : vision.dark ? vision.tokens.text : "#666666"} style={signalStyles.centered}>Accessibility is based on campus map data, not live conditions. Check your surroundings as you travel.</SignalText>
+        <SignalText size={13} color={increased ? SIGNAL.ink : vision.dark ? vision.tokens.text : "#666666"} style={signalStyles.centered}>MapQP · WPI campus navigation</SignalText>
       </View>
     </ScrollView>
     <ColorVisionDialog visible={colorVision.visible} onClose={colorVision.close} triggerRef={colorVision.triggerRef} />
@@ -833,8 +868,7 @@ const baseSignalStyles = StyleSheet.create({
   homeActionContrast: { borderWidth: 2, borderColor: "#272423" },
   deleteSection: { gap: 4 },
   deleteAction: { minHeight: 48, borderWidth: 2, borderBottomWidth: 2, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  routeInfo: { gap: 8, borderLeftWidth: 2, borderLeftColor: BASE_SIGNAL.divider, paddingLeft: 16, paddingVertical: 8 },
-  footer: { alignItems: "center", paddingTop: 20, paddingBottom: 12 },
+  footer: { alignItems: "center", gap: 20, paddingTop: 20, paddingBottom: 12 },
   // Disabled choices/rows keep full text contrast; the fill, neutral value and
   // locked selected indicator distinguish them without changing their geometry.
   disabled: { backgroundColor: BASE_SIGNAL.disabled },
