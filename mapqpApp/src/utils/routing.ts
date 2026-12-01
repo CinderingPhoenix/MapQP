@@ -108,6 +108,7 @@ export type BuildingInput = BuildingObject | BuildingTuple;
 // --- Constants & Graph Initialization ---
 
 const WALKING_SPEED_METERS_PER_SECOND = 1.4;
+const ROUTE_CACHE_LIMIT = 256;
 const routeCache = new Map<string, WalkingRoute>();
 
 // Mutable graph state
@@ -351,9 +352,17 @@ export async function routeBetween(
   ].join(",");
 
   const cachedRoute = routeCache.get(cacheKey);
-  if (cachedRoute) return cachedRoute;
+  if (cachedRoute) {
+    routeCache.delete(cacheKey);
+    routeCache.set(cacheKey, cachedRoute);
+    return cachedRoute;
+  }
 
   const route = findLocalWalkingRoute(origin, destination, preferences, travelHeading);
+  if (routeCache.size >= ROUTE_CACHE_LIMIT) {
+    const oldest = routeCache.keys().next().value;
+    if (oldest !== undefined) routeCache.delete(oldest);
+  }
   routeCache.set(cacheKey, route);
   return route;
 }
@@ -410,13 +419,16 @@ function findLocalWalkingRoute(
     return campusNodesById.get(nodeId)!;
   };
 
-  const edges = new Map(graphEdges);
+  // Route-specific edges overlay the immutable campus graph instead of copying
+  // every adjacency entry on each GPS reroute.
+  const edges = new Map<string, GraphEdge[]>();
+  const edgesFor = (nodeId: string) => edges.get(nodeId) ?? graphEdges.get(nodeId) ?? [];
   edges.set(startId, nearestEdges(origin, preferences));
   edges.set(destinationId, []);
 
   for (const edge of nearestEdges(destination, preferences)) {
     edges.set(edge.nodeId, [
-      ...(edges.get(edge.nodeId) ?? []),
+      ...edgesFor(edge.nodeId),
       { ...edge, nodeId: destinationId },
     ]);
   }
@@ -425,6 +437,7 @@ function findLocalWalkingRoute(
   const previous = new Map<string, string>();
   const open = new RouteQueue();
   open.push(startId, 0);
+  const hasHeading = travelHeading != null && Number.isFinite(travelHeading) && travelHeading >= 0 && travelHeading < 360;
 
   for (let entry = open.pop(); entry; entry = open.pop()) {
     const current = entry.nodeId;
@@ -432,14 +445,16 @@ function findLocalWalkingRoute(
     if (entry.distance !== distances.get(current)) continue;
     if (current === destinationId) break;
 
-    for (const edge of edges.get(current) ?? []) {
+    const currentNode = hasHeading ? nodeById(current) : undefined;
+    const atOrigin = hasHeading && (current === startId || distanceBetween(origin.latitude, origin.longitude,
+      currentNode!.latitude, currentNode!.longitude) < 1);
+    for (const edge of edgesFor(current)) {
       if (!isEdgeAllowed(edge, preferences)) continue;
       // Score the nearby path as well as departure: two small turns must not
       // disguise a reversal. Physical distance and ETA exclude these costs.
-      const atOrigin = current === startId || distanceBetween(origin.latitude, origin.longitude,
-        nodeById(current).latitude, nodeById(current).longitude) < 1;
-      const turnCost = (atOrigin ? departurePenalty(origin, nodeById(edge.nodeId), travelHeading) : 0) +
-        backwardTravelPenalty(origin, nodeById(current), nodeById(edge.nodeId), travelHeading);
+      const nextNode = hasHeading ? nodeById(edge.nodeId) : undefined;
+      const turnCost = hasHeading ? (atOrigin ? departurePenalty(origin, nextNode!, travelHeading) : 0) +
+        backwardTravelPenalty(origin, currentNode!, nextNode!, travelHeading) : 0;
       const nextDistance = (distances.get(current) ?? 0) + edge.distance + turnCost;
       if (nextDistance < (distances.get(edge.nodeId) ?? Number.POSITIVE_INFINITY)) {
         distances.set(edge.nodeId, nextDistance);
@@ -470,7 +485,7 @@ function findLocalWalkingRoute(
 
   const navigationPath = path.map((nodeId) => ({
     coordinate: nodeById(nodeId),
-    connectionCount: (edges.get(nodeId) ?? []).filter(
+    connectionCount: edgesFor(nodeId).filter(
       (edge) => isEdgeAllowed(edge, preferences)
     ).length,
   })).map(({ coordinate, connectionCount }) => ({
@@ -478,7 +493,7 @@ function findLocalWalkingRoute(
     connectionCount,
   }));
   const distance = path.slice(1).reduce((total, id, index) => total +
-    (edges.get(path[index])!.find(edge => edge.nodeId === id)!.distance), 0);
+    (edgesFor(path[index]).find(edge => edge.nodeId === id)!.distance), 0);
 
   return {
     geometry,

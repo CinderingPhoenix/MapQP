@@ -1,6 +1,6 @@
-import { useColorVisionPalette, useColorVisionStyles } from "../hooks/use-color-vision-palette";
+import { useColorVisionPalette } from "../hooks/use-color-vision-palette";
 import { useAppTheme } from "../hooks/use-app-theme";
-import { navigationScreenPresentation } from "../theme/navigation-theme";
+import { useNavigationScreenStyles } from "../hooks/use-navigation-screen-styles";
 import NavigationAnnouncements from "../components/navigation-announcements";
 import { PostNavigationSurvey } from "../components/post-navigation-survey";
 import { useFocusEffect, useIsFocused } from "expo-router";
@@ -51,11 +51,9 @@ import defaultBuildings from "../data/wpi-buildings.json";
 export default function Home() {
   const surveyReturnFocusRef = useRef<React.ElementRef<typeof View>>(null);
   const vision = useColorVisionPalette();
-  const legacyStyles = useColorVisionStyles(baseStyles, { highlightedHeading: "highlightedHeading" });
   const theme = useAppTheme();
   const focused = useIsFocused();
-  const presentation = navigationScreenPresentation(theme.preset, theme.increased, theme.resolvedTheme);
-  const styles = presentation.styles(legacyStyles);
+  const { presentation, styles } = useNavigationScreenStyles(baseStyles, theme.preset, theme.increased, theme.resolvedTheme);
   const voiceMapRef = useRef<LocationMapHandle>(null);
   useAuthGuard();
   const { fontScale, height: windowHeight } = useWindowDimensions();

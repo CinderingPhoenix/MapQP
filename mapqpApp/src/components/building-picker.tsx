@@ -7,7 +7,7 @@ import { parseVoiceRoutingCommand } from "../utils/voice-routing-command";
 import { parseVoiceMapCommand, type VoiceMapCommand } from "../utils/voice-map-command";
 import { useFocusEffect } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   AppState,
@@ -45,6 +45,7 @@ try {
 
 const RECENT_SEARCHES_STORAGE_KEY = "wpi_map_recent_searches";
 const SAVED_LOCATIONS_STORAGE_KEY = "wpi_map_saved_locations";
+const PICKER_TEXT_ROLES = { listeningActiveText: "accentText", buildingSelectorText: "accentText", buildingRowTextSelected: "accentText", selectorTitle: "highlightedHeading", modalTabTextActive: "accentText" } as const;
 
 type BuildingPickerProps = {
   buildings: Building[];
@@ -76,10 +77,11 @@ export default React.memo(function BuildingPicker({
   onVoiceListeningChange,
 }: BuildingPickerProps) {
   const vision = useColorVisionPalette();
-  const legacyStyles = useColorVisionStyles(baseStyles, { listeningActiveText: "accentText", buildingSelectorText: "accentText", buildingRowTextSelected: "accentText", selectorTitle: "highlightedHeading", modalTabTextActive: "accentText" });
+  const legacyStyles = useColorVisionStyles(baseStyles, PICKER_TEXT_ROLES);
   const theme = useAppTheme();
-  const presentation = buildingPickerPresentation(theme.preset, theme.increased, theme.resolvedTheme);
-  const styles = presentation.styles(legacyStyles);
+  const presentation = useMemo(() => buildingPickerPresentation(theme.preset, theme.increased, theme.resolvedTheme),
+    [theme.preset, theme.increased, theme.resolvedTheme]);
+  const styles = useMemo(() => presentation.styles(legacyStyles), [presentation, legacyStyles]);
   const { fontSize, deviceAccessibility, configureRoutingPreferences } = useSettings();
   const {
     reduceMotionEnabled,
@@ -112,9 +114,13 @@ export default React.memo(function BuildingPicker({
   const searchTextScale = fontSize * Math.min(systemFontScale, 2.5);
   const stackedSearchActions = searchTextScale >= 1.3;
   const textBoxHeight = Math.max(48, Math.ceil(26 * searchTextScale) + 24);
-  const selectedBuilding = buildings.find(
-    (building) => building.id === value
-  );
+  const buildingsById = useMemo(() => {
+    const lookup = new Map<string, Building>();
+    // Preserve find()'s first-match behavior if an input contains duplicate IDs.
+    for (const building of buildings) if (!lookup.has(building.id)) lookup.set(building.id, building);
+    return lookup;
+  }, [buildings]);
+  const selectedBuilding = buildingsById.get(value);
 
   const [query, setQuery] = useState(selectedBuilding?.name ?? "");
   const [isOpen, setIsOpen] = useState(false);
@@ -153,17 +159,11 @@ export default React.memo(function BuildingPicker({
     if (buildingId !== null) onChange(buildingId);
   }, [onChange, onPickerTransition]);
 
-  const recentBuildings = recentSearchIds
-    .map((id) => buildings.find((building) => building.id === id))
-    .filter(
-      (building): building is Building => building !== undefined
-    );
-
-  const savedBuildings = savedBuildingIds
-    .map((id) => buildings.find((building) => building.id === id))
-    .filter(
-      (building): building is Building => building !== undefined
-    );
+  const recentBuildings = useMemo(() => recentSearchIds.map((id) => buildingsById.get(id))
+    .filter((building): building is Building => building !== undefined), [recentSearchIds, buildingsById]);
+  const savedBuildings = useMemo(() => savedBuildingIds.map((id) => buildingsById.get(id))
+    .filter((building): building is Building => building !== undefined), [savedBuildingIds, buildingsById]);
+  const savedBuildingSet = useMemo(() => new Set(savedBuildingIds), [savedBuildingIds]);
 
   const isQueryEmpty = query.trim() === "";
 
@@ -530,15 +530,16 @@ export default React.memo(function BuildingPicker({
     await SecureStore.deleteItemAsync(RECENT_SEARCHES_STORAGE_KEY);
   };
 
-  const matchingBuildings = buildings.filter((building) =>
-    building.name.toLowerCase().includes(query.trim().toLowerCase())
-  );
+  const matchingBuildings = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return buildings.filter((building) => building.name.toLowerCase().includes(normalizedQuery));
+  }, [buildings, query]);
 
   const renderBuildingRow = (
     building: Building,
     isSelected = false
   ) => {
-    const isSaved = savedBuildingIds.includes(building.id);
+    const isSaved = savedBuildingSet.has(building.id);
 
     return (
       <View

@@ -11,6 +11,24 @@ vm.runInNewContext(ts.transpileModule(source, { compilerOptions: {
 } }).outputText, context);
 const { initRoutingGraph, routeBetween } = context.exports;
 
+test('route cache is bounded, keeps recently used entries, and clears on graph replacement', async () => {
+  const points = { nodes: [['a', 0, 0], ['b', 0, 0.001]], connections: { a: ['b'] } };
+  initRoutingGraph(points, []);
+  const start = { latitude: 0, longitude: 0, label: 'Start' };
+  const destination = { latitude: 0, longitude: 0.001, label: 'End' };
+  const original = await routeBetween(start, destination);
+  const older = await routeBetween({ ...start, longitude: 0.000001 }, destination);
+  for (let i = 2; i < 256; i++) await routeBetween({ ...start, longitude: i / 1e6 }, destination);
+  assert.equal(await routeBetween(start, destination), original);
+  await routeBetween({ ...start, longitude: 0.000256 }, destination);
+  assert.equal(await routeBetween(start, destination), original);
+  const recomputed = await routeBetween({ ...start, longitude: 0.000001 }, destination);
+  assert.notEqual(recomputed, older);
+  assert.equal(JSON.stringify(recomputed), JSON.stringify(older));
+  initRoutingGraph(points, []);
+  assert.notEqual(await routeBetween(start, destination), original);
+});
+
 test('near Unity the route can use the indoor connection without phantom map nodes', async () => {
   const points = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/data/route-points.json'), 'utf8'));
   const buildings = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/data/wpi-buildings.json'), 'utf8'));
