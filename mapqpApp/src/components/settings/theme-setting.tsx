@@ -42,7 +42,7 @@ export function ThemeSetting({ onPress, triggerRef }: { onPress: () => void; tri
   </TouchableOpacity>;
 }
 
-export function ThemeChoices() {
+export function ThemeChoices({ compact = false }: { compact?: boolean }) {
   const { fontScale } = useWindowDimensions();
   const { themePreference, setThemePreference, settingsLoaded, settingsReadSucceeded, fontSize } = useSettings();
   const vision = useSettingsPalette();
@@ -61,15 +61,15 @@ export function ThemeChoices() {
         accessibilityHint="Changes the app appearance only. Settings layout and navigation mode stay unchanged."
         disabled={disabled} onPress={() => setThemePreference(option.value)}
         onFocus={() => setFocused(option.value)} onBlur={() => setFocused(null)}
-        style={[s.choice, stacked && { flexDirection: "column", alignItems: "flex-start" }, {
+        style={[s.choice, compact && { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }, stacked && { flexDirection: "column", alignItems: "flex-start" }, {
           backgroundColor: vision.dark ? (selected ? vision.tokens.tint : vision.tokens.raised) : selected ? vision.color("#741B2B", "backgroundColor") : vision.palette.surface,
           borderColor: focused === option.value && vision.dark ? vision.tokens.focus : selected ? accent : vision.dark ? vision.tokens.outline : vision.palette.outline,
           borderWidth: focused === option.value ? 3 : 2, borderStyle: disabled ? "dashed" : "solid",
         }]}>
-        {selected && <MaterialCommunityIcons name="check" size={24} color="#FFFFFF" accessible={false}
+        {selected && <MaterialCommunityIcons name="check" size={compact ? 16 : 24} color="#FFFFFF" accessible={false}
           accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />}
         <View style={[s.copy, stacked && { flex: 0, width: "100%" }]} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text allowFontScaling style={{ fontSize: 22 * fontSize, lineHeight: Math.ceil(30 * fontSize),
+          <Text allowFontScaling style={{ fontSize: (compact ? 17 : 22) * fontSize, lineHeight: Math.ceil((compact ? 24 : 30) * fontSize),
             color: selected ? "#FFFFFF" : ink, fontWeight: boldTextEnabled ? "900" : "600" }}>{option.label}</Text>
 
         </View>

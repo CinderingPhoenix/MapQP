@@ -24,6 +24,7 @@ type Preference = {
   icon: IconName; description: string;
 };
 type Props = {
+  from?: string;
   mapVersion: string;
   onBack: () => void;
   onHome: () => void;
@@ -43,9 +44,14 @@ function useIncreasedContrast() {
   const { darkerSystemColorsEnabled, highTextContrastEnabled } = useAccessibilityPreferences();
   return darkerSystemColorsEnabled || highTextContrastEnabled;
 }
+function useSettingsScreenStyles() {
+  const { settingsAppearance } = useSettings();
+  return useSettingsStyles(settingsAppearance === "accessible" ? baseStyles : compactStyles);
+}
 function useLayout() {
-  const { width, fontScale } = useWindowDimensions();
-  const { fontSize } = useSettings();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { fontSize, settingsAppearance } = useSettings();
+  const width = settingsAppearance === "standard" ? Math.min(windowWidth, 600) : windowWidth;
   const scale = fontSize * fontScale;
   const gutter = width < 360 ? 12 : 20;
   return { width, scale, gutter, stacked: width < 360 || scale > 1.15,
@@ -68,9 +74,10 @@ function focusControl(target: ComponentRef<typeof TouchableOpacity> | ComponentR
 
 // Keep Accessible's existing text and style mapping; only disclosure behavior is shared.
 function Accordion(props: { title: string; icon: HeaderIcon; children: ReactNode }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const COLORS = useSettingsColors(BASE_COLORS);
-  return <SettingsAccordion {...props} styles={s} ink={COLORS.ink} contrastInk={COLORS.contrastInk}
+  const { settingsAppearance } = useSettings();
+  return <SettingsAccordion {...props} appearance={settingsAppearance} styles={s} ink={COLORS.ink} contrastInk={COLORS.contrastInk}
     renderText={(textProps) => <BoldText {...textProps} />} />;
 }
 
@@ -78,11 +85,16 @@ function BoldText({ size = 20, weight = "700", color = BASE_COLORS.ink, style, t
   TextProps & { size?: number; weight?: TextStyle["fontWeight"]; color?: string;
     textRef?: React.Ref<ComponentRef<typeof Text>> }) {
   const COLORS = useSettingsColors(BASE_COLORS);
-  const { fontSize } = useSettings();
+  const { fontSize, settingsAppearance } = useSettings();
   const { boldTextEnabled, darkerSystemColorsEnabled, highTextContrastEnabled } = useAccessibilityPreferences();
   const highContrast = darkerSystemColorsEnabled || highTextContrastEnabled;
   const vision = useSettingsPalette();
   color = vision.dark && color === BASE_COLORS.ink ? vision.tokens.text : vision.color(color);
+  if (settingsAppearance === "standard") {
+    if (size === 20) size = 17;
+    else if (size === 22) size = 20;
+    else if (size === 17) size = 14;
+  }
   return <Text ref={textRef} allowFontScaling {...props} style={[
     { fontSize: size * fontSize, lineHeight: Math.ceil(size * fontSize * 1.45),
       fontWeight: weight, color: highContrast && (color === COLORS.secondary || color === COLORS.ink) ? COLORS.contrastInk : color,
@@ -91,7 +103,7 @@ function BoldText({ size = 20, weight = "700", color = BASE_COLORS.ink, style, t
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const COLORS = useSettingsColors(BASE_COLORS);
   return <View style={s.section}>
     <BoldText size={22} accessibilityRole="header">{title}</BoldText>
@@ -101,7 +113,7 @@ function Section({ title, description, children }: { title: string; description?
 }
 function Panel({ children }: { children: ReactNode }) { return <View>{children}</View>; }
 function Divider({ important = false }: { important?: boolean }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const increasedContrast = useIncreasedContrast();
   return <View accessible={false} style={[s.divider, important && s.importantDivider,
     increasedContrast && s.strongDivider]} />;
@@ -109,19 +121,20 @@ function Divider({ important = false }: { important?: boolean }) {
 function Choice({ label, selected, disabled = false, onPress, accessibilityLabel = label, mode = false }:
   { label: string; selected: boolean; disabled?: boolean; onPress?: () => void; accessibilityLabel?: string; mode?: boolean }) {
   const vision = useSettingsPalette();
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const COLORS = useSettingsColors(BASE_COLORS);
   const increasedContrast = useIncreasedContrast();
+  const { settingsAppearance } = useSettings();
   return <TouchableOpacity accessible accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityState={{ selected, disabled }} disabled={disabled} activeOpacity={0.85} onPress={onPress}
     style={[s.choice, increasedContrast && s.strongBoundary, mode && s.modeChoice, selected && s.selected, disabled && s.unavailable, disabled && !selected && vision.monochrome && { backgroundColor: vision.palette.disabledSurface }]}>
-    <MaterialCommunityIcons name="check" size={24} color={vision.color(selected ? (vision.dark ? vision.tokens.onSelected : COLORS.panel) : COLORS.ink, "iconColor")}
+    <MaterialCommunityIcons name="check" size={settingsAppearance === "accessible" ? 24 : 16} color={vision.color(selected ? (vision.dark ? vision.tokens.onSelected : COLORS.panel) : COLORS.ink, "iconColor")}
       allowFontScaling={false} accessible={false} style={{ opacity: selected ? 1 : 0, flexShrink: 0 }} />
     <BoldText accessible={false} color={selected ? (vision.dark ? vision.tokens.onSelected : COLORS.panel) : COLORS.ink}>{label}</BoldText>
   </TouchableOpacity>;
 }
 function Choices({ children }: { children: ReactNode }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const { stacked } = useLayout();
   return <View style={[s.choices, stacked && s.stacked]}>
     {Children.map(children, (child) => <View style={stacked ? s.choiceColumn : s.choiceCell}>{child}</View>)}
@@ -131,7 +144,7 @@ function Action({ label, description, onPress, danger = false, back = false, tar
   { label: string; description?: string; onPress: () => void; danger?: boolean; back?: boolean;
     targetRef?: React.Ref<ComponentRef<typeof TouchableOpacity>>; onLayout?: () => void }) {
   const vision = useSettingsPalette();
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const COLORS = useSettingsColors(BASE_COLORS);
   const increasedContrast = useIncreasedContrast();
   const [pressed, setPressed] = useState(false);
@@ -162,7 +175,7 @@ function Action({ label, description, onPress, danger = false, back = false, tar
 }
 
 function PreferenceLabel({ label, icon, stacked = false }: { label: string; icon?: IconName; stacked?: boolean }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const { width, scale, gutter } = useLayout();
   const words = label.split(/\s+/);
   const wrapWithIcon = stacked && icon && Math.max(...words.map((word) => word.length)) * 20 * scale * 0.62
@@ -179,7 +192,7 @@ function PreferenceLabel({ label, icon, stacked = false }: { label: string; icon
 
 function ToggleRow({ label, value, onChange, disabled, description, icon, compact = false }:
   { label: string; value: boolean; onChange: (value: boolean) => void; disabled: boolean; description?: string; icon?: IconName; compact?: boolean }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const { stackRow } = useLayout();
   // Give the new routing labels a little measurement slack for bold native
   // glyphs, so long words use the full row before their switch moves below.
@@ -203,7 +216,7 @@ function ToggleRow({ label, value, onChange, disabled, description, icon, compac
 }
 
 function AccessibilityPanel({ controls }: { controls: readonly Preference[] }) {
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const COLORS = useSettingsColors(BASE_COLORS);
   const { deviceAccessibility: device, customAccessibilityPreferences: saved, settingsLoaded, settingsReadSucceeded,
     setAccessibilityPreference } = useSettings();
@@ -256,13 +269,14 @@ function AccessibilityPanel({ controls }: { controls: readonly Preference[] }) {
   </Panel>;
 }
 
-export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNavigationModeChange,
+export function SettingsScreen({ from, mapVersion, onBack, onHome, onDelete, onNavigationModeChange,
   onFontSizeAccessibilityAction, accessibilityControls }: Props) {
   const vision = useSettingsPalette();
-  const s = useSettingsStyles(baseStyles);
+  const s = useSettingsScreenStyles();
   const COLORS = useSettingsColors(BASE_COLORS);
   const colorVision = useColorVisionDialog();
   const settings = useSettings();
+  const accessibleAppearance = settings.settingsAppearance === "accessible";
   const preferences = useAccessibilityPreferences();
   const increasedContrast = useIncreasedContrast();
   const [sliderWidth, setSliderWidth] = useState(0);
@@ -303,7 +317,7 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
   return <SafeAreaView style={s.container}>
     <SettingsStatusBar />
     <View style={{ paddingHorizontal: gutter, paddingTop: 12 }} accessibilityElementsHidden={colorVision.visible} aria-hidden={colorVision.visible} importantForAccessibility={colorVision.visible ? "no-hide-descendants" : "auto"}>
-      <Action label="Back To Map" back onPress={onBack} />
+      <Action label={from ? "Back to map" : "Back"} back onPress={onBack} />
     </View>
     <ScrollView accessibilityElementsHidden={colorVision.visible} aria-hidden={colorVision.visible} importantForAccessibility={colorVision.visible ? "no-hide-descendants" : "auto"} contentContainerStyle={[s.content, { paddingHorizontal: gutter }]} showsVerticalScrollIndicator>
       <View style={s.header}>
@@ -320,19 +334,21 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
       <Accordion title={SETTINGS_SECTION_TITLES.appearance} icon={HEADER_ICONS.display}>
           <BoldText style={s.label}>Settings layout</BoldText>
           <View style={s.choiceInset}><Choices>
-            <Choice label="Standard" accessibilityLabel="Standard Settings layout" selected={false} disabled={disabled}
+            <Choice label="Standard" accessibilityLabel="Standard Settings layout" selected={settings.settingsAppearance === "standard"} disabled={disabled}
               onPress={() => settings.setSettingsAppearance("standard")} />
-            <Choice label="Accessible" accessibilityLabel="Accessible Settings layout" selected disabled={disabled}
+            <Choice label="Accessible" accessibilityLabel="Accessible Settings layout" selected={settings.settingsAppearance === "accessible"} disabled={disabled}
               onPress={() => settings.setSettingsAppearance("accessible")} />
           </Choices></View>
           <BoldText size={17} weight="600" color={COLORS.secondary} style={s.note}>Settings layout doesn’t change Navigation mode.</BoldText>
           <Divider important />
           <BoldText style={s.label}>App appearance</BoldText>
-          <View style={s.choiceInset}><ThemeChoices /></View>
+          <View style={s.choiceInset}><ThemeChoices compact={!accessibleAppearance} /></View>
           <Divider important />
-          <ColorVisionSetting accessibleAppearance onPress={colorVision.show} triggerRef={colorVision.triggerRef} />
+          <View style={accessibleAppearance ? undefined : { paddingHorizontal: 12 }}>
+            <ColorVisionSetting accessibleAppearance={accessibleAppearance} onPress={colorVision.show} triggerRef={colorVision.triggerRef} />
+          </View>
           <Divider important />
-          <PersonalizationSettings />
+          <View style={accessibleAppearance ? undefined : { paddingHorizontal: 12 }}><PersonalizationSettings /></View>
       </Accordion>
       <Accordion title={SETTINGS_SECTION_TITLES.text} icon={HEADER_ICONS.text}>
           <BoldText style={s.label}>Text size</BoldText>
@@ -400,7 +416,7 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
           <BoldText style={s.label}>Route preferences</BoldText>
           <BoldText size={17} weight="600" color={COLORS.secondary} style={s.note}>Applies when starting a new route.</BoldText>
           <ToggleRow label="Avoid stairs" description="Avoid stairs." icon="stairs" value={settings.avoidStairs} disabled={disabled} onChange={(value) => saveRoute("avoidStairs", value)} /><Divider />
-          <ToggleRow label="Avoid routes through buildings" description="Don?t use buildings as a way to reach another destination." icon="office-building" value={settings.avoidIndoorRoutes} disabled={disabled} onChange={(value) => saveRoute("avoidIndoorRoutes", value)} /><Divider />
+          <ToggleRow label="Avoid routes through buildings" description="Don't use buildings as a way to reach another destination." icon="office-building" value={settings.avoidIndoorRoutes} disabled={disabled} onChange={(value) => saveRoute("avoidIndoorRoutes", value)} /><Divider />
           <ToggleRow label="Accessible road crossings only" description="Avoid crosswalks that don't have audible signals for visually impaired people." icon="walk" value={settings.avoidInaccessibleCrosswalks} disabled={disabled} onChange={(value) => saveRoute("avoidInaccessibleCrosswalks", value)} />
           <Divider important /><BoldText style={s.label}>Spoken guidance</BoldText>
           {([
@@ -458,7 +474,7 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
       </TouchableOpacity>
       <BoldText size={17} weight="600" color={COLORS.secondary}>Accessibility is based on campus map data, not live conditions. Check your surroundings as you travel.</BoldText>
     </ScrollView>
-    <ColorVisionDialog accessibleAppearance visible={colorVision.visible} onClose={colorVision.close} triggerRef={colorVision.triggerRef} />
+    <ColorVisionDialog accessibleAppearance={accessibleAppearance} visible={colorVision.visible} onClose={colorVision.close} triggerRef={colorVision.triggerRef} />
   </SafeAreaView>;
 }
 
@@ -524,3 +540,32 @@ const baseStyles = StyleSheet.create({
   intervalGrid: { padding: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   infoRow: { minHeight: 64, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 },
 });
+
+// The screen and its controls are shared; these overrides provide the compact
+// presentation while the base styles retain the larger accessible layout.
+const compactStyles = {
+  ...baseStyles,
+  container: { ...baseStyles.container, backgroundColor: "#F7F6F2" },
+  content: { ...baseStyles.content, width: "100%" as const, maxWidth: 600, alignSelf: "center" as const, gap: 12 },
+  section: { ...baseStyles.section, gap: 8 },
+  panel: { ...baseStyles.panel, backgroundColor: "#F7F6F2", borderRadius: 12 },
+  accordionHeader: { ...baseStyles.accordionHeader, minHeight: 56, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  expandedHeader: { ...baseStyles.expandedHeader, backgroundColor: "#EEECE5", borderBottomWidth: 2 },
+  accordionHeading: { ...baseStyles.accordionHeading, gap: 8 },
+  headerIcon: { ...baseStyles.headerIcon, width: 28, height: 28, borderRadius: 6 },
+  choice: { ...baseStyles.choice, minHeight: 48, paddingVertical: 8, borderWidth: 1, borderRadius: 8, backgroundColor: "#F0EEEA" },
+  modeChoice: { ...baseStyles.modeChoice, minHeight: 48, flexDirection: "row" as const, alignItems: "center" as const },
+  choices: { ...baseStyles.choices, gap: 6 },
+  action: { ...baseStyles.action, minHeight: 52, paddingHorizontal: 12, paddingVertical: 10 },
+  toggleRow: { ...baseStyles.toggleRow, minHeight: 64, paddingHorizontal: 12 },
+  track: { ...baseStyles.track, width: 52, height: 32, borderRadius: 16, borderWidth: 1 },
+  thumb: { ...baseStyles.thumb, width: 24, height: 24, borderRadius: 12 },
+  label: { ...baseStyles.label, paddingHorizontal: 12, paddingTop: 10 },
+  note: { ...baseStyles.note, paddingHorizontal: 12 },
+  choiceInset: { ...baseStyles.choiceInset, paddingHorizontal: 12 },
+  sliderGroup: { ...baseStyles.sliderGroup, padding: 12 },
+  slider: { ...baseStyles.slider, minHeight: 48 },
+  sliderInput: { ...baseStyles.sliderInput, height: 48 },
+  sizeButton: { ...baseStyles.sizeButton, minHeight: 48 },
+  homeAction: { ...baseStyles.homeAction, minHeight: 52 },
+};
