@@ -17,7 +17,7 @@ export const HEADER_ICONS = {
 } as const satisfies Record<string, HeaderIcon>;
 
 export const SETTINGS_SECTION_TITLES = {
-  appearance: "Appearance", text: "Text & Navigation Preferences", accessibility: "Accessibility",
+  appearance: "Appearance & Personalization", text: "Text & Navigation Preferences", accessibility: "Accessibility",
   routing: "Routing & Spoken Guidance", support: "App & Support",
 } as const;
 

@@ -552,19 +552,24 @@ function SignalActionRow({ label, description, onPress, accessibilityLabel = lab
   const [pressed, setPressed] = useState(false);
   const preferences = useAccessibilityPreferences();
   const increasedContrast = preferences.darkerSystemColorsEnabled || preferences.highTextContrastEnabled;
+  const deleteFill = vision.preset === "default"
+    ? vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : pressed ? "#8F1C28" : "#B42332"
+    : vision.dark ? vision.tokens.primary : vision.palette.primary;
+  const deleteText = vision.preset === "default" && vision.dark ? vision.tokens.dangerText : vision.palette.onPrimary;
+  const deleteBorder = vision.dark ? vision.tokens.outline : increasedContrast ? "#000000"
+    : vision.monochrome ? vision.palette.outline : deleteFill;
   return <TouchableOpacity accessible accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityHint={accessibilityHint} onPress={onPress}
     activeOpacity={chevron ? undefined : 1}
     onPressIn={!chevron ? () => setPressed(true) : undefined}
     onPressOut={!chevron ? () => setPressed(false) : undefined}
     style={[signalStyles.preferenceRow, !chevron && signalStyles.deleteAction,
-      !chevron && { backgroundColor: vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : vision.color(pressed ? "#8F1C28" : "#B42332", "backgroundColor"),
-        borderColor: vision.dark ? vision.tokens.outline : vision.monochrome ? vision.palette.outline : increasedContrast ? "#000000" : (pressed ? "#8F1C28" : "#B42332"),
-        borderBottomColor: vision.dark ? vision.tokens.outline : vision.monochrome ? vision.palette.outline : increasedContrast ? "#000000" : (pressed ? "#8F1C28" : "#B42332") }]}>
-    {!chevron && <MaterialCommunityIcons name="trash-can-outline" size={24} color={vision.dark ? vision.tokens.dangerText : vision.color("#FFFFFF", "iconColor")} accessible={false}
+      !chevron && { backgroundColor: deleteFill, borderColor: deleteBorder, borderBottomColor: deleteBorder,
+        opacity: pressed && vision.preset !== "default" ? 0.85 : 1 }]}>
+    {!chevron && <MaterialCommunityIcons name="trash-can-outline" size={24} color={deleteText} accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />}
     <View style={signalStyles.rowLabel} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <SignalText weight={chevron ? "500" : "700"} color={chevron ? SIGNAL.ink : vision.dark ? vision.tokens.dangerText : "#FFFFFF"}>{label}</SignalText>
+      <SignalText weight={chevron ? "500" : "700"} color={chevron ? SIGNAL.ink : deleteText}>{label}</SignalText>
       {description && <SignalText size={14} color={SIGNAL.muted}>{description}</SignalText>}
     </View>
     {chevron && <MaterialCommunityIcons name="chevron-right" size={20} color={vision.color(SIGNAL.accent, "iconColor")} accessible={false}
@@ -642,6 +647,7 @@ function SignalSettings({ from, mapVersion, onBack, onHome, onDelete,
             }))} />
           <ThemeSetting onPress={themeDialog.show} triggerRef={themeDialog.triggerRef} />
           <ColorVisionSetting onPress={colorVision.show} triggerRef={colorVision.triggerRef} />
+          <PersonalizationSettings />
         </SignalAccordion>
         <SignalAccordion title={SETTINGS_SECTION_TITLES.text} icon={HEADER_ICONS.text}>
           <View style={signalStyles.sliderGroup}>
@@ -732,7 +738,6 @@ function SignalSettings({ from, mapVersion, onBack, onHome, onDelete,
               accessibilityLabel="Battery Saver" accessibilityHint="Reduces power use. Location updates may be slower. Background GPS and navigation notifications are off. Turn guidance stays on while navigation is open." />
           </SignalSwitchRow>
         </SignalAccordion>
-        <SignalAccordion title="Personalization" icon={HEADER_ICONS.display}><PersonalizationSettings /></SignalAccordion>
         <SignalAccordion title={SETTINGS_SECTION_TITLES.routing} icon={HEADER_ICONS.routing}>
           <SignalSection title="Route preferences" description="Changes apply when you start a new route.">
             <SignalSwitchRow label="Avoid stairs" icon="stairs" description="Avoid stairs and inaccessible building entrances.">

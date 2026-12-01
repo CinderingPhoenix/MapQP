@@ -135,19 +135,25 @@ function Action({ label, description, onPress, danger = false, back = false, tar
   const COLORS = useSettingsColors(BASE_COLORS);
   const increasedContrast = useIncreasedContrast();
   const [pressed, setPressed] = useState(false);
+  const deleteFill = vision.preset === "default"
+    ? vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : pressed ? "#8F1C28" : "#B42332"
+    : vision.dark ? vision.tokens.primary : vision.palette.primary;
+  const deleteText = vision.preset === "default" && vision.dark ? vision.tokens.dangerText : vision.palette.onPrimary;
+  const deleteBorder = vision.dark ? vision.tokens.outline : increasedContrast ? "#000000"
+    : vision.monochrome ? vision.palette.outline : deleteFill;
   return <TouchableOpacity ref={targetRef} onLayout={onLayout} accessible accessibilityRole="button"
     accessibilityLabel={description ? `${label}. ${description}` : label}
     onPress={onPress} activeOpacity={danger ? 1 : 0.85}
     onPressIn={danger ? () => setPressed(true) : undefined}
     onPressOut={danger ? () => setPressed(false) : undefined}
     style={[s.action, back && s.back, back && increasedContrast && s.strongBoundary,
-      danger && { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, flexWrap: "wrap", borderRadius: 12, borderWidth: 2, borderColor: vision.color(increasedContrast ? COLORS.contrastOutline : (pressed ? "#8F1C28" : "#B42332"), "borderColor"),
-        backgroundColor: vision.dark ? (pressed ? vision.tokens.dangerPressed : vision.tokens.dangerSurface) : vision.color(pressed ? "#8F1C28" : "#B42332", "backgroundColor") }]}>
+      danger && { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, flexWrap: "wrap", borderRadius: 12, borderWidth: 2, borderColor: deleteBorder,
+        backgroundColor: deleteFill, opacity: pressed && vision.preset !== "default" ? 0.85 : 1 }]}>
     {back && <MaterialCommunityIcons name="chevron-left" size={28} color={vision.color(COLORS.ink, "iconColor")} accessible={false} allowFontScaling={false} />}
-    {danger && <MaterialCommunityIcons name="trash-can-outline" size={24} color={vision.dark ? vision.tokens.dangerText : vision.color("#FFFFFF", "iconColor")} accessible={false}
+    {danger && <MaterialCommunityIcons name="trash-can-outline" size={24} color={deleteText} accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" allowFontScaling={false} />}
     <View style={s.actionCopy} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <BoldText color={danger ? (vision.dark ? vision.tokens.dangerText : "#FFFFFF") : COLORS.ink}>{label}</BoldText>
+      <BoldText color={danger ? deleteText : COLORS.ink}>{label}</BoldText>
       {description && !danger && <BoldText size={17} weight="600" color={COLORS.secondary}>{description}</BoldText>}
     </View>
     {!danger && !back && <MaterialCommunityIcons name="chevron-right" size={28} color={vision.color(COLORS.ink, "iconColor")}
@@ -325,6 +331,8 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
           <View style={s.choiceInset}><ThemeChoices /></View>
           <Divider important />
           <ColorVisionSetting accessibleAppearance onPress={colorVision.show} triggerRef={colorVision.triggerRef} />
+          <Divider important />
+          <PersonalizationSettings />
       </Accordion>
       <Accordion title={SETTINGS_SECTION_TITLES.text} icon={HEADER_ICONS.text}>
           <BoldText style={s.label}>Text size</BoldText>
@@ -388,7 +396,6 @@ export function AccessibleSettings({ mapVersion, onBack, onHome, onDelete, onNav
           onChange={settings.setBatterySaverEnabled}
           description="Uses fewer location updates, less compass activity, and fewer animations. Background GPS and navigation notifications are off. Turn guidance stays on while navigation is open." />
       </Accordion>
-      <Accordion title="Personalization" icon={HEADER_ICONS.display}><PersonalizationSettings /></Accordion>
       <Accordion title={SETTINGS_SECTION_TITLES.routing} icon={HEADER_ICONS.routing}>
           <BoldText style={s.label}>Route preferences</BoldText>
           <BoldText size={17} weight="600" color={COLORS.secondary} style={s.note}>Applies when starting a new route.</BoldText>
